@@ -119,7 +119,6 @@ routes:
     response_style: >
       Explain that this is a public external API proof of concept.
       Keep the answer short and mention the current temperature if available.
-
     on_enter:
       script: actions/weather_lookup_demo.py
       timeout_seconds: 8
@@ -128,6 +127,69 @@ routes:
         latitude: 45.8150
         longitude: 15.9819
 
+  - id: branch_atm_info
+    name: Branches and ATMs
+    description: User asks about branch locations, working hours, ATM locations, ATM services or cash withdrawal limits
+    type: rag
+    corpus:
+      - corpus/branch_atm_info.md
+    examples:
+      - Where is the nearest ATM?
+      - What are your branch working hours?
+      - Is the branch open on Saturday?
+      - Which ATM accepts cash deposits?
+      - Can I withdraw cash outside working hours?
+      - Do you have a branch in the city centre?
+    response_style: >
+      Answer the question directly in the first sentence, then give the details.
+      ATM availability and branch working hours are different things: ATMs work
+      24/7, branches do not. State hours, limits and locations exactly as given
+      in the context. If the context does not contain the answer, say so.Never claim to know the user's location or that a branch or ATM is nearby.
+      Explain how to find the nearest one instead.In questions, "you" refers to the bank and its branches, never to you as an
+      assistant.
+
+  - id: payments_transfers
+    name: Payments and Transfers
+    description: User asks how to send money, about IBAN, SEPA or international transfers, standing orders, or why a payment failed.
+    type: rag
+    corpus:
+      - corpus/payments_transfers.md
+    examples:
+      - Where do I find my IBAN for a payment?
+      - When will my transfer arrive?
+      - How do I send money abroad?
+      - What is an IBAN?
+      - How do I set up a standing order?
+      - How long does a SEPA transfer take?
+      - Can I cancel a payment I already made?
+      - Why was my transfer returned?
+    response_style: >
+      Answer the question directly in the first sentence, then give the details.
+      Keep deadlines, limits and required details such as IBAN or SWIFT exact.
+      If the context does not contain the answer, say so.
+
+  - id: digital_banking_support
+    name: Digital Banking Support
+    description: User has a technical problem with the mobile or internet banking application, such as login failure, a locked account, activation or password reset.
+    type: static
+    examples:
+      - I cannot log into the mobile app
+      - I forgot my internet banking password
+      - How do I activate the mobile banking app?
+      - The application crashes when I open it
+      - My online banking account is locked
+      - How do I reset my e-banking credentials?
+      - I have problems loging in my mobile app?
+      - How can I reset my internet banking pwd?
+      - How can I reset my internet banking password?
+    static_response: >
+      I cannot reset credentials or unlock accounts in this demo. Access problems
+      are handled through verified channels only: the self-service password reset
+      in the login screen of the application, or an identity check in a branch.
+      If your account is locked after several failed attempts, it unlocks
+      automatically after 30 minutes.
+
+  
 fallback:
   id: fallback
   response: >
