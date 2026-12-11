@@ -189,6 +189,33 @@ routes:
       If your account is locked after several failed attempts, it unlocks
       automatically after 30 minutes.
 
+  - id: prize_draw
+    name: Prize Draw Entry
+    description: User wants to enter, join or sign up for the prize draw or competition.
+    type: llm
+    examples:
+      - I want to enter the prize draw
+      - Sign me up for the competition
+      - How do I join the giveaway?
+      - I would like to participate in the prize game
+      - Enter me into the contest
+      - Can I take part in the prize draw?
+    response_style: >
+      Report the result of the entry exactly as given. Never invent a prize.
+    on_enter:
+      script: actions/prize_draw.py
+      timeout_seconds: 5
+      config:
+        key_prefix: prize_draw:v1
+        lock_ttl_seconds: 10
+        prizes:
+          - osobni automobil
+          - prijenosno računalo
+          - mobilni telefon
+          - privjesak za ključeve
+          - privjesak za ključeve
+          - privjesak za ključeve
+
   
 fallback:
   id: fallback
