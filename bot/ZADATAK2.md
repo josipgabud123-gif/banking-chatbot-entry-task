@@ -265,3 +265,139 @@ GIL dok čeka odgovor od Redisa. Utrka se ionako odvija u Redisu, a ne u Pythonu
 
 Test čita nagrade i prefiks iz `bot/routes.yaml`, ne iz vlastitog popisa.
 Promjena fonda nagrada u konfiguraciji automatski mijenja i očekivanja testa.
+
+---
+
+## 10. Razdvajanje pitanja od prijave
+
+### Problem
+
+Ruta `prize_draw` izvršava akciju koja korisnika **stvarno prijavljuje** u igru.
+Prvotna verzija imala je samo primjere namjere prijave, ali semantički usmjerivač
+na nju je slao i obična **pitanja** o igri:
+
+| poruka | ruta | pouzdanost |
+|---|---|---|
+| Who can participate in the prize draw? | `prize_draw` | **0,922** |
+| Am I eligible for the prize draw? | `prize_draw` | 0,917 |
+| How does the prize draw work? | `prize_draw` | 0,820 |
+| What prizes can I win? | `prize_draw` | 0,797 |
+| Did I win anything? | `prize_draw` | 0,611 |
+
+Osam od devet probnih pitanja pokretalo je akciju. Korisnik koji je samo pitao
+koje nagrade postoje potrošio bi time svoju **jedinu** prijavu.
+
+To je u neskladu s člankom 5 pravila igre: *„Korisnik sudjeluje tako da chatbotu
+jasno izrazi želju za prijavom"* — pitanje nije jasna želja za prijavom.
+
+### Rješenje
+
+Dodana je zasebna ruta `prize_draw_info` tipa `rag` koja odgovara na pitanja o
+igri iz dokumenta s pravilima, bez ikakve izmjene stanja.
+
+| ruta | tip | namjera | učinak |
+|---|---|---|---|
+| `prize_draw` | llm + akcija | *prijavi me* | izvršava prijavu |
+| `prize_draw_info` | rag | *reci mi o igri* | odgovara iz pravila, **ne mijenja stanje** |
+
+Primjeri su razdvojeni po **glagolskom načinu**: `prize_draw` zadržava samo
+zapovjedne formulacije („Enter me into the contest"), a iz njega su uklonjena
+dva pitanja koja su ga vukla na pogrešnu stranu („How do I join the giveaway?",
+„Can I take part in the prize draw?"). `prize_draw_info` dobiva isključivo
+upitne formulacije.
+
+`response_style` nove rute izričito nalaže da se korisnika ne prijavljuje i da mu
+se, ako želi sudjelovati, kaže neka to jasno izrazi.
+
+### Mjerenje
+
+Testirano **parafrazama kojih nema među primjerima** — vlastiti primjeri uvijek
+pogađaju sami sebe i ništa ne dokazuju.
+
+Prvi krug: **7/9 pitanja**, 6/6 prijava. Dva promašaja:
+
+| poruka | išla na | razlog |
+|---|---|---|
+| Am I eligible for the prize draw? | `prize_draw` 0,863 | pitanje o pravu sudjelovanja |
+| Is the competition free to enter? | `prize_draw` 0,731 | sadrži „to enter" |
+
+Dodana su **dva primjera, jedan po rupi**, i to susjedne formulacije a ne sami
+probni upiti („Am I allowed to join the prize draw?", „Does entering the
+competition cost anything?").
+
+Drugi krug: **9/9 pitanja, 6/6 prijava.**
+
+Regresija nad svih 12 ruta: **29/29** — nijedna postojeća ruta nije oštećena.
+Testovi akcije: **65/65**.
+
+### Zabilježena posljedica — smanjena marža fallbacka
+
+Poruka `Who won the world cup in 1998?` prije izmjene imala je rezultat **0,450**,
+nakon izmjene **0,520**, uz prag 0,55.
+
+Približila se primjeru *„Who can participate in the prize draw?"* zbog zajedničkog
+obrasca „Who … in …" i blizine „won" i „win". I dalje završava u fallbacku, ali
+marža je pala s 0,100 na **0,030**.
+
+Nije popravljeno namjerno: preformuliranje tog primjera oslabilo bi rutu na
+pitanju koje stvarni korisnici doista postavljaju. Bilježi se kao poznata
+posljedica — pri svakoj budućoj izmjeni ruta tu stavku treba pratiti, uz onu
+već zabilježenu u `ZADATAK1.md` (0,553 uz prag 0,55).
+
+### Corpus — zašto engleski, a ne priloženi hrvatski dokument
+
+Ruta je najprije povezana s priloženim dokumentom
+`corpus/pravila_nagradne_igre_najbrzi_prst.md`, koji je do tada stajao nekorišten
+u projektu. Mjerenje je pokazalo dva kvara.
+
+**Bot je odgovarao na hrvatskom**, dok sve ostale rute odgovaraju na engleskom:
+
+> *„Prema pravilima nagradne igre „Najbrži prst", postoje šest nagrada…"*
+
+Izričita uputa u `response_style` da se odgovara na engleskom to je riješila, ali
+je ostao drugi, teži problem.
+
+**Odgovor je bio činjenično kriv na najvažnijem pravilu:**
+
+> P: „Who can participate in the prize draw?"
+> O: *„participation in the prize draw is open to all users. **There are no
+> restrictions on who can participate**, and no purchase or subscription is
+> required."*
+
+Članak 4 pravila kaže suprotno — pravo sudjelovanja imaju **samo** identificirani
+korisnici. Dohvaćen je ulomak o besplatnosti („nije uvjetovano kupnjom") i model
+ga je poopćio u „nema ograničenja".
+
+To je isti obrazac zabilježen u `ZADATAK1.md` (poglavlje 6.2): `llama3.2:3b`
+spaja pravilo i susjednu tvrdnju kad nisu izričito razdvojeni. Uz to je
+embedding model jednojezično engleski (poglavlje 6.1), pa je hrvatski corpus
+u ovom sustavu ionako u nepovoljnom položaju.
+
+**Rješenje:** napisan je `corpus/prize_draw_rules.md` — engleska radna verzija
+istih pravila, strukturirana za mali model:
+
+- **besplatnost i pravo sudjelovanja su u odvojenim sekcijama**, a u sekciji o
+  cijeni stoji izričita negacija: *„The fact that taking part is free does not
+  remove the requirement to be an identified user."*;
+- zabrana anonimnog sudjelovanja ponovljena je i proširena
+  (*„never receives a prize and never occupies a place in the prize pool"*);
+- razlika između pitanja i prijave upisana je **u sam corpus**, ne samo u prompt:
+  *„Asking a question about the prize draw is not an entry."*
+
+Izvorni hrvatski dokument ostaje u projektu nepromijenjen.
+
+### Provjera odgovora nakon izmjene
+
+| pitanje | ishod |
+|---|---|
+| Who can participate in the prize draw? | točno — samo identificirani korisnici |
+| Can anonymous users take part? | točno — izričito ne |
+| What prizes can I win? | točno — svih šest, točnim redoslijedom |
+| Is the competition free to enter? | točno |
+
+Dva daljnja pitanja (*„Can I win more than one prize?"*,
+*„What happens after all the prizes are gone?"*) nisu potvrđena jer je okolina
+pala pod opterećenjem modela — API je izgubio vezu prema Ollami. Sadržaj za oba
+pokriven je u corpusu zasebnim sekcijama („One entry per user", „When the prize
+pool runs out"), ali **odgovor nije izmjeren** i to se ovdje bilježi kao
+neprovjereno.

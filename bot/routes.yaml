@@ -196,10 +196,10 @@ routes:
     examples:
       - I want to enter the prize draw
       - Sign me up for the competition
-      - How do I join the giveaway?
-      - I would like to participate in the prize game
       - Enter me into the contest
-      - Can I take part in the prize draw?
+      - Register me for the prize game
+      - Add me to the prize draw
+      - I would like to participate in the prize game
     response_style: >
       Report the result of the entry exactly as given. Never invent a prize.
     on_enter:
@@ -215,6 +215,33 @@ routes:
           - privjesak za ključeve
           - privjesak za ključeve
           - privjesak za ključeve
+
+  - id: prize_draw_info
+    name: Prize Draw Information
+    description: >
+      User asks questions about the prize draw - its rules, who may participate,
+      which prizes exist, or how the order of entries is decided. The user is
+      asking about the draw, not signing up for it.
+    type: rag
+    examples:
+      - What prizes can I win?
+      - Who can participate in the prize draw?
+      - How does the prize draw work?
+      - What are the rules of the prize game?
+      - How many prizes are there in the prize draw?
+      - Can anonymous users take part in the prize draw?
+      - How is the order of entries decided?
+      - Tell me about the prize draw rules
+      - Am I allowed to join the prize draw?
+      - Does entering the competition cost anything?
+    corpus:
+      - corpus/prize_draw_rules.md
+    response_style: >
+      Answer only from the rules document and state exactly what it says. If the
+      rules do not cover something, say that the rules do not cover it. Do not
+      enter the user into the draw and never claim that an entry has been
+      registered. If the user wants to take part, tell them to say clearly that
+      they want to enter the prize draw.
 
   
 fallback:
